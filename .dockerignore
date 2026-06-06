@@ -1,0 +1,8 @@
+.git
+.idea
+.env
+tmp
+*.pprof
+*.out
+postgres_data
+grafana_data

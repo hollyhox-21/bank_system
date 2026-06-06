@@ -1,0 +1,681 @@
+basePath: /
+definitions:
+  api.amountRequest:
+    properties:
+      amount:
+        example: 10000
+        type: integer
+    type: object
+  api.cardPaymentRequest:
+    properties:
+      amount:
+        example: 2500
+        type: integer
+      description:
+        example: Online payment
+        type: string
+    type: object
+  api.createCreditRequest:
+    properties:
+      account_id:
+        type: string
+      principal:
+        example: 120000
+        type: integer
+      term_months:
+        example: 12
+        type: integer
+    type: object
+  api.createCreditResponse:
+    properties:
+      credit:
+        $ref: '#/definitions/usecases.Credit'
+      schedule:
+        items:
+          $ref: '#/definitions/usecases.PaymentSchedule'
+        type: array
+    type: object
+  api.errorResponse:
+    properties:
+      error:
+        type: string
+    type: object
+  api.issueCardRequest:
+    properties:
+      account_id:
+        type: string
+    type: object
+  api.keyRateResponse:
+    properties:
+      rate:
+        example: 16
+        type: number
+    type: object
+  api.loginRequest:
+    properties:
+      email:
+        example: user@example.com
+        type: string
+      password:
+        example: password123
+        type: string
+    type: object
+  api.loginResponse:
+    properties:
+      token:
+        type: string
+    type: object
+  api.predictResponse:
+    properties:
+      balance:
+        type: integer
+    type: object
+  api.repayCreditResponse:
+    properties:
+      payment:
+        $ref: '#/definitions/usecases.PaymentSchedule'
+    type: object
+  api.statusResponse:
+    properties:
+      status:
+        type: string
+    type: object
+  api.transferRequest:
+    properties:
+      amount:
+        example: 5000
+        type: integer
+      from_account_id:
+        type: string
+      to_account_id:
+        type: string
+    type: object
+  usecases.Account:
+    properties:
+      balance:
+        type: integer
+      created_at:
+        type: string
+      currency:
+        type: string
+      id:
+        type: string
+      user_id:
+        type: string
+    type: object
+  usecases.Analytics:
+    properties:
+      active_credits_count:
+        type: integer
+      credit_load_percent:
+        type: number
+      expense:
+        type: integer
+      income:
+        type: integer
+    type: object
+  usecases.Card:
+    properties:
+      account_id:
+        type: string
+      created_at:
+        type: string
+      cvv:
+        type: string
+      expiry:
+        type: string
+      hmac:
+        type: string
+      id:
+        type: string
+      number:
+        type: string
+      user_id:
+        type: string
+    type: object
+  usecases.Credit:
+    properties:
+      account_id:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      monthly_payment:
+        type: integer
+      principal:
+        type: integer
+      rate:
+        type: number
+      remaining:
+        type: integer
+      status:
+        type: string
+      term_months:
+        type: integer
+      user_id:
+        type: string
+    type: object
+  usecases.PaymentSchedule:
+    properties:
+      amount:
+        type: integer
+      credit_id:
+        type: string
+      due_date:
+        type: string
+      id:
+        type: string
+      paid_at:
+        type: string
+      payment_no:
+        type: integer
+      penalty:
+        type: integer
+      status:
+        type: string
+    type: object
+  usecases.RegisterInput:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+      username:
+        type: string
+    type: object
+  usecases.User:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      id:
+        type: string
+      username:
+        type: string
+    type: object
+info:
+  contact: {}
+  description: 'REST API банковского сервиса: пользователи, счета, карты, переводы,
+    кредиты и аналитика.'
+  title: Bank System API
+  version: "1.0"
+paths:
+  /accounts:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/usecases.Account'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Список банковских счетов
+      tags:
+      - accounts
+    post:
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/usecases.Account'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создание банковского счета
+      tags:
+      - accounts
+  /accounts/{accountId}/deposit:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Идентификатор счета
+        in: path
+        name: accountId
+        required: true
+        type: string
+      - description: Сумма в копейках
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.amountRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.statusResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Пополнение счета
+      tags:
+      - accounts
+  /accounts/{accountId}/predict:
+    get:
+      parameters:
+      - description: Идентификатор счета
+        in: path
+        name: accountId
+        required: true
+        type: string
+      - description: Горизонт прогноза в днях, максимум 365
+        in: query
+        name: days
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.predictResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Прогноз баланса счета
+      tags:
+      - accounts
+  /analytics:
+    get:
+      parameters:
+      - description: Месяц в формате YYYY-MM
+        in: query
+        name: month
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/usecases.Analytics'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Финансовая аналитика
+      tags:
+      - analytics
+  /cards:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/usecases.Card'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Список карт
+      tags:
+      - cards
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные счета
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.issueCardRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/usecases.Card'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Выпуск карты
+      tags:
+      - cards
+  /cards/{cardId}/pay:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Идентификатор карты
+        in: path
+        name: cardId
+        required: true
+        type: string
+      - description: Данные платежа
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.cardPaymentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.statusResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "402":
+          description: Payment Required
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Оплата картой
+      tags:
+      - cards
+  /cbr/key-rate:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.keyRateResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      summary: Ключевая ставка ЦБ РФ
+      tags:
+      - cbr
+  /credits:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные кредита
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.createCreditRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/api.createCreditResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Оформление кредита
+      tags:
+      - credits
+  /credits/{creditId}/payments:
+    post:
+      parameters:
+      - description: Идентификатор кредита
+        in: path
+        name: creditId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.repayCreditResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "402":
+          description: Payment Required
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Погашение платежа по кредиту
+      tags:
+      - credits
+  /credits/{creditId}/schedule:
+    get:
+      parameters:
+      - description: Идентификатор кредита
+        in: path
+        name: creditId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/usecases.PaymentSchedule'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: График платежей по кредиту
+      tags:
+      - credits
+  /healthz:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.statusResponse'
+      summary: Проверка доступности сервиса
+      tags:
+      - system
+  /login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Учетные данные
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.loginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.loginResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      summary: Аутентификация пользователя
+      tags:
+      - auth
+  /register:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные для регистрации
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/usecases.RegisterInput'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/usecases.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      summary: Регистрация пользователя
+      tags:
+      - auth
+  /transfer:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные перевода
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.transferRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.statusResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "402":
+          description: Payment Required
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Перевод между счетами
+      tags:
+      - transfers
+schemes:
+- http
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

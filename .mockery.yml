@@ -1,0 +1,14 @@
+all: false
+dir: "{{.InterfaceDir}}/mocks"
+filename: "mock_{{.InterfaceName}}.go"
+pkgname: "mocks"
+structname: "Mock{{.InterfaceName}}"
+formatter: goimports
+template: testify
+force-file-write: true
+require-template-schema-exists: true
+template-schema: '{{.Template}}.schema.json'
+packages:
+  github.com/hollyhox-21/bank_system/internal/usecases:
+    config:
+      all: true
